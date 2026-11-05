@@ -9,6 +9,7 @@ authors = ["Logan-010"]
 airdroppe-core = { workspace = true }
 clap = { version = "4.6.7", features = ["derive", "env"] }
 color-eyre = "0.6.5"
+crossterm = { version = "0.29.0", features = ["event-stream"] }
 directories = "6.0.0"
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 indicatif = { version = "0.18.6", default-features = false, features = ["unicode-width"] }

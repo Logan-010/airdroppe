@@ -84,9 +84,16 @@ async fn main() -> color_eyre::Result<()> {
 
     let cli = Cli::parse();
 
+    let tui = cli.mode.is_none();
     if let Err(e) = tracing_subscriber::registry()
         .with(EnvFilter::new(&cli.logging))
-        .with(tracing_subscriber::fmt::layer())
+        .with(tracing_subscriber::fmt::layer().with_writer(move || {
+            if tui {
+                Box::new(std::io::sink()) as Box<dyn std::io::Write>
+            } else {
+                Box::new(std::io::stderr()) as Box<dyn std::io::Write>
+            }
+        }))
         .try_init()
     {
         eprintln!("Failed to initialize logger {e:?}");
@@ -329,7 +336,7 @@ async fn run(node: &Node, mode: Option<Mode>) -> color_eyre::Result<()> {
             }
         }
         None => {
-            ui::run(node)?;
+            ui::run(node).await?;
         }
     }
 
