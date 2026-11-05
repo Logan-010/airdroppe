@@ -2,6 +2,7 @@ mod cli;
 mod progress;
 mod recv;
 mod send;
+mod ui;
 
 use airdroppe_core::{Node, NodeConfig, Share, ShareType};
 use clap::Parser;
@@ -191,7 +192,7 @@ async fn run(node: &Node, mode: Option<Mode>) -> color_eyre::Result<()> {
                             continue;
                         }
 
-                        let result = recv::recv_text(&node, request.clone()).await;
+                        let result = recv::recv_text(node, request.clone()).await;
                         node.fileshare().complete(&request, result.is_ok()).await;
                         match result {
                             Ok(t) => println!("{t}"),
@@ -230,7 +231,7 @@ async fn run(node: &Node, mode: Option<Mode>) -> color_eyre::Result<()> {
                             continue;
                         }
 
-                        match receive_with_progress(&node, &base, request, size).await {
+                        match receive_with_progress(node, &base, request, size).await {
                             Ok(()) => println!("Received {name} in {}", base.display()),
                             Err(e) => tracing::warn!("Failed to receive file: {e:?}"),
                         }
@@ -272,7 +273,7 @@ async fn run(node: &Node, mode: Option<Mode>) -> color_eyre::Result<()> {
                         }
 
                         let size = meta.iter().map(|(_, size)| *size).sum();
-                        match receive_with_progress(&node, &base, request, size).await {
+                        match receive_with_progress(node, &base, request, size).await {
                             Ok(()) => {
                                 println!("Received {} files in {}", meta.len(), base.display())
                             }
@@ -288,7 +289,7 @@ async fn run(node: &Node, mode: Option<Mode>) -> color_eyre::Result<()> {
             };
 
             match (text, path) {
-                (Some(t), None) => send::send_text(&node, t, id).await?,
+                (Some(t), None) => send::send_text(node, t, id).await?,
                 (None, Some(p)) => {
                     let (_, files) = send::path_files(&p).await?;
                     let size = files.iter().map(|(_, _, size)| *size).sum();
@@ -328,7 +329,7 @@ async fn run(node: &Node, mode: Option<Mode>) -> color_eyre::Result<()> {
             }
         }
         None => {
-            // TUI is a TODO
+            ui::run(node)?;
         }
     }
 
