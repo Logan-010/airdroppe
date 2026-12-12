@@ -34,7 +34,10 @@
         lib = pkgs.lib;
         isLinux = pkgs.stdenv.hostPlatform.isLinux;
 
-        toolchain = fenix.packages.${system}.latest.toolchain;
+        toolchain = with fenix.packages.${system}; combine [
+          latest.toolchain
+          targets.wasm32-unknown-unknown.latest.rust-std
+        ];
 
         naersk-lib = pkgs.callPackage naersk {
           cargo = toolchain;
@@ -177,6 +180,9 @@
               toolchain
               rust-analyzer
               cargo-tauri
+              trunk
+              clang
+              llvmPackages.bintools
 
               nodejs_26
               typescript

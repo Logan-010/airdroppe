@@ -4,21 +4,27 @@ use crate::{
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 use color_eyre::eyre::ContextCompat;
+#[cfg(not(target_arch = "wasm32"))]
 use futures_util::{Stream, StreamExt};
 use iroh::{
     Endpoint, PublicKey, RelayMap, RelayMode, RelayUrl, SecretKey,
     endpoint::{Connection, presets},
     protocol::Router,
 };
+#[cfg(not(target_arch = "wasm32"))]
+use iroh_blobs::store::fs::FsStore as Store;
+#[cfg(target_arch = "wasm32")]
+use iroh_blobs::store::mem::MemStore as Store;
 use iroh_blobs::{
     BlobsProtocol, Hash,
     provider::events::{
         ConnectMode, EventMask, EventSender, ProviderMessage, RequestMode, RequestUpdate,
     },
-    store::fs::FsStore,
     ticket::BlobTicket,
 };
+#[cfg(not(target_arch = "wasm32"))]
 use iroh_mdns_address_lookup::{DiscoveryEvent, MdnsAddressLookup};
+use n0_future::task;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{HashMap, HashSet},
@@ -27,11 +33,9 @@ use std::{
     str::FromStr,
     sync::Arc,
 };
-use tokio::{
-    pin, select,
-    sync::{RwLock, broadcast},
-    task,
-};
+use tokio::sync::{RwLock, broadcast};
+#[cfg(not(target_arch = "wasm32"))]
+use tokio::{pin, select};
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct NodeConfig {
@@ -94,7 +98,7 @@ impl NodeConfig {
 pub struct Node {
     endpoint: Endpoint,
     discovery: PeerDiscovery,
-    store: FsStore,
+    store: Store,
     blobs: BlobsProtocol,
     fileshare: Fileshare,
     router: Router,
@@ -102,6 +106,7 @@ pub struct Node {
     upload_progress: broadcast::Sender<(PublicKey, Hash, u64)>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 async fn mdns_task(
     stream: impl Stream<Item = DiscoveryEvent>,
     nearby: Arc<RwLock<HashSet<PublicKey>>>,
@@ -129,13 +134,16 @@ impl Node {
 
         let mut endpoint_builder = Endpoint::builder(presets::N0).secret_key(key.clone());
 
-        let mdns = MdnsAddressLookup::builder().build(key.public())?;
+        #[cfg(not(target_arch = "wasm32"))]
+        let mdns = {
+            let mdns = MdnsAddressLookup::builder().build(key.public())?;
+            endpoint_builder = endpoint_builder.address_lookup(mdns.clone());
 
-        endpoint_builder = endpoint_builder.address_lookup(mdns.clone());
-
-        if let Some(a) = config.address {
-            endpoint_builder = endpoint_builder.bind_addr(a)?;
-        }
+            if let Some(a) = config.address {
+                endpoint_builder = endpoint_builder.bind_addr(a)?;
+            }
+            mdns
+        };
 
         if let Some(r) = config.relay_address {
             endpoint_builder =
@@ -148,19 +156,25 @@ impl Node {
 
         let nearby = Arc::new(RwLock::new(HashSet::new()));
 
-        let s = mdns.subscribe().await;
-        let n = nearby.clone();
-        let e = endpoint.clone();
-        task::spawn(async move {
-            select! {
-                _ = e.closed() => (),
-                _ = mdns_task(s, n) => ()
-            }
-        });
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let s = mdns.subscribe().await;
+            let n = nearby.clone();
+            let e = endpoint.clone();
+            task::spawn(async move {
+                select! {
+                    _ = e.closed() => (),
+                    _ = mdns_task(s, n) => ()
+                }
+            });
+        }
 
         let discovery = PeerDiscovery::new(&endpoint, config.pkarr_relay_address.as_deref())?;
 
-        let store = FsStore::load(&config.store).await?;
+        #[cfg(not(target_arch = "wasm32"))]
+        let store = Store::load(&config.store).await?;
+        #[cfg(target_arch = "wasm32")]
+        let store = Store::new();
 
         let (upload_progress, _) = broadcast::channel(256);
         let (events, mut events_rx) = EventSender::channel(

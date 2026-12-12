@@ -1,8 +1,9 @@
 use color_eyre::eyre::{Context, ContextCompat, ensure};
+#[cfg(not(target_arch = "wasm32"))]
+use iroh::dns::DnsResolver;
 use iroh::{
     EndpointId, SecretKey,
     address_lookup::{N0_DNS_PKARR_RELAY_PROD, PkarrError, PkarrRelayClient},
-    dns::DnsResolver,
     endpoint::Endpoint,
 };
 use iroh_dns::pkarr::SignedPacket;
@@ -23,16 +24,20 @@ pub struct PeerDiscovery {
 impl PeerDiscovery {
     /// Create a discovery client using an existing Iroh endpoint.
     pub fn new(endpoint: &Endpoint, pkarr_relay: Option<&str>) -> color_eyre::Result<Self> {
+        let relay = Url::parse(pkarr_relay.unwrap_or(N0_DNS_PKARR_RELAY_PROD))?;
+        #[cfg(not(target_arch = "wasm32"))]
         let dns: DnsResolver = endpoint
             .dns_resolver()
             .context("endpoint has no DNS resolver")?
             .clone();
 
-        let client = PkarrRelayClient::new(
-            Url::parse(pkarr_relay.unwrap_or(N0_DNS_PKARR_RELAY_PROD))?,
-            endpoint.tls_config().clone(),
-            dns,
-        );
+        #[cfg(not(target_arch = "wasm32"))]
+        let client = PkarrRelayClient::new(relay, endpoint.tls_config().clone(), dns);
+        #[cfg(target_arch = "wasm32")]
+        let client = {
+            let _ = endpoint;
+            PkarrRelayClient::new(relay)
+        };
         Ok(Self { client })
     }
 
@@ -62,7 +67,7 @@ impl PeerDiscovery {
             TTL,
         )?;
 
-        tokio::time::timeout(timeout.unwrap_or(TIMEOUT), self.client.publish(&packet))
+        n0_future::time::timeout(timeout.unwrap_or(TIMEOUT), self.client.publish(&packet))
             .await
             .context("publish timed out")??;
 
@@ -78,16 +83,17 @@ impl PeerDiscovery {
     ) -> color_eyre::Result<Option<EndpointId>> {
         let id = Self::discovery_id(code);
 
-        let packet = match tokio::time::timeout(timeout.unwrap_or(TIMEOUT), self.client.resolve(id))
-            .await
-            .context("resolve timed out")?
-        {
-            Ok(packet) => packet,
-            Err(e) if Self::is_not_found(&e) => {
-                return Ok(None);
-            }
-            Err(e) => return Err(e.into()),
-        };
+        let packet =
+            match n0_future::time::timeout(timeout.unwrap_or(TIMEOUT), self.client.resolve(id))
+                .await
+                .context("resolve timed out")?
+            {
+                Ok(packet) => packet,
+                Err(e) if Self::is_not_found(&e) => {
+                    return Ok(None);
+                }
+                Err(e) => return Err(e.into()),
+            };
 
         ensure!(packet.public_key() == id, "discovery key mismatch");
 
@@ -122,7 +128,7 @@ impl PeerDiscovery {
             TTL,
         )?;
 
-        tokio::time::timeout(timeout.unwrap_or(TIMEOUT), self.client.publish(&packet))
+        n0_future::time::timeout(timeout.unwrap_or(TIMEOUT), self.client.publish(&packet))
             .await
             .context("delete timed out")??;
 

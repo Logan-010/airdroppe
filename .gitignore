@@ -2,5 +2,6 @@
 /result
 /app/gen/schemas
 /ui/dist
+/web/dist
 /ui/node_modules
 /cli/cfg.toml

@@ -1,10 +1,10 @@
 [workspace]
 resolver = "3"
 exclude = ["ui"]
-members = ["core","app", "cli"]
+members = ["core","app", "cli", "web"]
 
 [workspace.dependencies]
-airdroppe-core = { path = "core" }
+airdroppe-core = { path = "core", default-features = false }
 
 [profile.release]
 lto = "fat"
