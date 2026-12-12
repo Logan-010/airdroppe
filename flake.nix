@@ -196,6 +196,10 @@
               binutils
             ];
 
+            CC_wasm32_unknown_unknown =
+              "${pkgs.llvmPackages.clang-unwrapped}/bin/clang";
+            AR_wasm32_unknown_unknown =
+              "${pkgs.llvmPackages.llvm}/bin/llvm-ar";
             RUST_SRC_PATH = "${toolchain}/lib/rustlib/src/rust/library";
           }
           // lib.optionalAttrs isLinux {
