@@ -8,7 +8,6 @@ leptos = { version = "0.8.23", features = ["csr"] }
 tracing = "0.1.44"
 airdroppe-core = { workspace = true, features = [ "wasm" ] }
 tracing-wasm = "0.2.1"
-leptos_router = "0.8.14"
 color-eyre = { version = "0.6.5", default-features = false }
 futures-util = "0.3.34"
 iroh-blobs = { version = "0.103.1", default-features = false }
