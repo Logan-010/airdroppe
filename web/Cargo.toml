@@ -1,0 +1,10 @@
+[package]
+name = "web"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+leptos = { version = "0.8.23", features = ["csr"] }
+tracing = "0.1.44"
+airdroppe-core = { workspace = true, features = [ "wasm" ] }
+tracing-wasm = "0.2.1"

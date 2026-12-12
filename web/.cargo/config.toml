@@ -1,0 +1,6 @@
+[build]
+target = "wasm32-unknown-unknown"
+
+[env]
+CC_wasm32_unknown_unknown = "clang"
+AR_wasm32_unknown_unknown = "llvm-ar"
